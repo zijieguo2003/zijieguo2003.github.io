@@ -12,10 +12,10 @@
   --deep: #2851a4;
   --glow: #8ce5de;
   --ink: #142b48;
-  --muted: color-mix(in srgb, var(--ink) 78%, var(--paper));
-  --rule: color-mix(in srgb, var(--ink) 24%, var(--paper));
-  --accent: color-mix(in srgb, var(--ink) 80%, var(--glow));
-  --profile-font: #{$serif};
+  --muted: var(--site-muted, color-mix(in srgb, var(--ink) 78%, var(--paper)));
+  --rule: var(--site-rule, color-mix(in srgb, var(--ink) 24%, var(--paper)));
+  --accent: var(--site-accent, color-mix(in srgb, var(--ink) 80%, var(--glow)));
+  --profile-font: var(--site-font, #{$serif});
 
   body { background: var(--paper); color: var(--ink); font-family: var(--profile-font); }
   .sidebar { display: none; }
@@ -44,6 +44,7 @@
     h1:before, #about-me:before { content: none; }
     #about-me { margin: 0; padding: 0; }
   }
+  code, kbd, pre { font-family: var(--site-mono, monospace); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   .profile-section, .profile-section > h2 { scroll-margin-top: 78px; }
   .profile-section { padding: 38px 0 44px; border-top: 1px solid var(--rule); }

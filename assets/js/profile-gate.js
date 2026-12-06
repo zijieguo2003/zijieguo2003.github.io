@@ -2,6 +2,7 @@
   'use strict';
 
   var SESSION_KEY = 'zijie-profile-unlocked-v8';
+  var appearance = window.SiteAppearance;
   var LANGUAGE_KEY = 'zijie-profile-language';
   var language = 'en';
   var activeProfile = null;
@@ -24,7 +25,15 @@
       if (nav && sidebar.parentElement !== nav.parentElement) {
         nav.parentElement.insertBefore(sidebar, nav);
       }
-      sidebar.innerHTML = language === 'zh' ? activeProfile.sidebarHtmlZh : activeProfile.sidebarHtml;
+      // Archived and cached profile payloads may still contain the former avatar URL.
+      var profileSidebar = document.createElement('template');
+      profileSidebar.innerHTML = language === 'zh' ? activeProfile.sidebarHtmlZh : activeProfile.sidebarHtml;
+      var signatureAvatar = profileSidebar.content.querySelector('.profile-signature img');
+      if (signatureAvatar) {
+        signatureAvatar.removeAttribute('srcset');
+        signatureAvatar.src = '/images/avatar-small.webp';
+      }
+      sidebar.replaceChildren(profileSidebar.content);
     } else {
       content.innerHTML = publicContent[language];
       sidebar.innerHTML = publicSidebar;
@@ -42,6 +51,8 @@
       var key = link.hash.slice(1);
       if (link.closest('.masthead__menu-home-item')) {
         link.textContent = translate('Homepage', '主页');
+      } else if (link.pathname === '/blog/') {
+        link.textContent = translate('Blog', '博客');
       } else if (labels[key]) {
         link.textContent = labels[key][language === 'zh' ? 1 : 0];
       }
@@ -278,18 +289,28 @@
     if (chinese) chinese.remove();
     publicContent.en = content.innerHTML;
     publicSidebar = sidebar.innerHTML;
-    try { language = window.localStorage.getItem(LANGUAGE_KEY) === 'zh' ? 'zh' : 'en'; } catch (error) { /* Default to English. */ }
+    if (appearance) language = appearance.language();
+    else {
+      try { language = window.localStorage.getItem(LANGUAGE_KEY) === 'zh' ? 'zh' : 'en'; } catch (error) { /* Default to English. */ }
+    }
     openUnlockDialog = createUnlockDialog();
     renderLanguage();
     var toggle = document.getElementById('language-toggle');
     if (toggle) {
       toggle.hidden = false;
       toggle.addEventListener('click', function () {
-        language = language === 'en' ? 'zh' : 'en';
+        var next = language === 'en' ? 'zh' : 'en';
+        if (appearance) { appearance.set('language', next); return; }
+        language = next;
         try { window.localStorage.setItem(LANGUAGE_KEY, language); } catch (error) { /* Switching works without storage. */ }
         renderLanguage();
       });
     }
+    if (appearance) window.addEventListener('zijie:appearance', function (event) {
+      if (event.detail !== 'language') return;
+      language = appearance.language();
+      renderLanguage();
+    });
     var linkKey = readPrivateLinkKey();
     if (restoreSession()) {
       if (linkKey) {
