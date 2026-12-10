@@ -25,7 +25,15 @@
       if (nav && sidebar.parentElement !== nav.parentElement) {
         nav.parentElement.insertBefore(sidebar, nav);
       }
-      sidebar.innerHTML = language === 'zh' ? activeProfile.sidebarHtmlZh : activeProfile.sidebarHtml;
+      // Archived and cached profile payloads may still contain the former avatar URL.
+      var profileSidebar = document.createElement('template');
+      profileSidebar.innerHTML = language === 'zh' ? activeProfile.sidebarHtmlZh : activeProfile.sidebarHtml;
+      var signatureAvatar = profileSidebar.content.querySelector('.profile-signature img');
+      if (signatureAvatar) {
+        signatureAvatar.removeAttribute('srcset');
+        signatureAvatar.src = '/images/avatar-small.webp';
+      }
+      sidebar.replaceChildren(profileSidebar.content);
     } else {
       content.innerHTML = publicContent[language];
       sidebar.innerHTML = publicSidebar;
