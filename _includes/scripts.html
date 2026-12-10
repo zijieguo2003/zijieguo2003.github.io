@@ -1,9 +1,14 @@
 <script src="{{ '/assets/js/main.min.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
+{% unless page.profile_gate %}
 <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+{% endunless %}
 {% if page.profile_gate %}
+<script src="/blog/shared/appearance.js" defer></script>
 <script src="{{ '/assets/js/profile-showcase.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ '/assets/js/profile-gate.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 {% endif %}
 
 {% include analytics.html %}
+{% unless page.profile_gate %}
 {% include fetch_google_scholar_stats.html %}
+{% endunless %}

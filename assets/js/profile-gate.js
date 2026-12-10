@@ -1,15 +1,16 @@
 (function () {
   'use strict';
 
-  var SESSION_KEY = 'zijie-profile-unlocked-v8';
+  var SESSION_KEY = 'zijie-profile-unlocked-v9';
+  var appearance = window.SiteAppearance;
   var LANGUAGE_KEY = 'zijie-profile-language';
   var language = 'en';
   var activeProfile = null;
   var publicContent = {};
   var publicSidebar = '';
   var openUnlockDialog;
-  var PAYLOAD_URL = '/assets/data/profile.enc.json?v=20261123c';
-  var LINK_PAYLOAD_URL = '/assets/data/profile.link.enc.json?v=20261123c';
+  var PAYLOAD_URL = '/assets/data/profile.enc.json?v=20261127a';
+  var LINK_PAYLOAD_URL = '/assets/data/profile.link.enc.json?v=20261127a';
 
   function translate(en, zh) { return language === 'zh' ? zh : en; }
 
@@ -32,9 +33,11 @@
       if (name && language === 'zh') name.textContent = '郭子杰（Zijie Guo）';
       attachHiddenEntrance(openUnlockDialog);
     }
+    var menu = document.querySelector('#site-nav button');
+    if (menu) menu.setAttribute('aria-label', translate('Contents','目录'));
     var labels = {
       'about-me': ['About Me', '关于我'], research: ['Research', '研究方向'],
-      news: ['News', '最新动态'], publications: ['Publications', '论文发表'],
+      news: ['News', '最新动态'], publications: ['Papers & manuscripts', '论文与手稿'], 'selected-research': ['Selected research','精选研究'],
       experience: ['Experience', '研究与实习'], education: ['Education', '教育背景'],
       awards: ['Honors & Awards', '荣誉奖项'], skills: ['Skills', '技能']
     };
@@ -42,6 +45,8 @@
       var key = link.hash.slice(1);
       if (link.closest('.masthead__menu-home-item')) {
         link.textContent = translate('Homepage', '主页');
+      } else if (link.pathname === '/blog/') {
+        link.textContent = translate('Blog', '博客');
       } else if (labels[key]) {
         link.textContent = labels[key][language === 'zh' ? 1 : 0];
       }
@@ -127,7 +132,7 @@
       image: {
         tError: translate('<a href="%url%">Image #%curr%</a> could not be loaded.', '<a href="%url%">图片 #%curr%</a> 加载失败。')
       },
-      removalDelay: 500,
+      removalDelay: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 500,
       mainClass: 'mfp-zoom-in',
       closeOnContentClick: true,
       midClick: true
@@ -143,6 +148,13 @@
 
     if (!profile.contentHtmlZh || !profile.sidebarHtmlZh) return false;
     activeProfile = profile;
+    if (document.querySelector('.page-views') && !document.getElementById('profile-views-script')) {
+      var stats = document.createElement('script');
+      stats.id = 'profile-views-script';
+      stats.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
+      stats.async = true;
+      document.head.appendChild(stats);
+    }
     document.documentElement.classList.remove('profile-locked');
     document.documentElement.classList.add('profile-unlocked');
     return renderLanguage();
@@ -187,12 +199,15 @@
     var submit = overlay.querySelector('.profile-gate-submit');
     var close = overlay.querySelector('.profile-gate-close');
 
-    function openDialog() {
+    var trigger;
+    function openDialog(invalidLink) {
+      trigger = document.activeElement;
       overlay.querySelector('#profile-gate-title').textContent = translate('View full profile', '访问完整主页');
       dialog.querySelector('p').textContent = translate('Please enter the access password.', '请输入访问口令。');
       form.querySelector('label').textContent = translate('Access password', '访问口令');
       submit.textContent = translate('Unlock profile', '解锁主页');
       close.setAttribute('aria-label', translate('Close', '关闭'));
+      if (invalidLink === true) dialog.querySelector('p').textContent = translate('This invitation could not be opened. Enter your access password.', '暂时无法打开这份邀请，请输入访问口令。');
       overlay.hidden = false;
       message.textContent = '';
       window.setTimeout(function () { input.focus(); }, 0);
@@ -201,6 +216,11 @@
     function closeDialog() {
       overlay.hidden = true;
       form.reset();
+      if (activeProfile) {
+        var heading = document.querySelector('.profile-feature h1');
+        if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
+      } else if (trigger && trigger !== document.body) trigger.focus();
+      else document.querySelector('.profile_box .author__avatar img').focus();
       message.textContent = '';
     }
 
@@ -214,6 +234,11 @@
       event.stopPropagation();
     });
     document.addEventListener('keydown', function (event) {
+      if (event.key === 'Tab' && !overlay.hidden) {
+        var last = submit.disabled ? input : submit;
+        if (event.shiftKey && document.activeElement === close) { event.preventDefault(); last.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); close.focus(); }
+      }
       if (event.key === 'Escape' && !overlay.hidden) {
         closeDialog();
       }
@@ -248,13 +273,19 @@
       return;
     }
 
+    avatar.tabIndex = 0;
+    avatar.setAttribute('role','button');
+    avatar.setAttribute('aria-label',translate('Open invited profile','访问受邀主页'));
+    avatar.onkeydown = function (event) {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openDialog(); }
+    };
     var clicks = [];
     avatar.addEventListener('click', function () {
       var now = Date.now();
       clicks = clicks.filter(function (timestamp) { return now - timestamp < 3500; });
       clicks.push(now);
       if (clicks.length >= 5) {
-        clicks = [];
+        avatar.focus(); clicks = [];
         openDialog();
       }
     });
@@ -278,18 +309,38 @@
     if (chinese) chinese.remove();
     publicContent.en = content.innerHTML;
     publicSidebar = sidebar.innerHTML;
-    try { language = window.localStorage.getItem(LANGUAGE_KEY) === 'zh' ? 'zh' : 'en'; } catch (error) { /* Default to English. */ }
+    if (appearance) language = appearance.language();
+    else {
+      try { language = window.localStorage.getItem(LANGUAGE_KEY) === 'zh' ? 'zh' : 'en'; } catch (error) { /* Default to English. */ }
+    }
+    var menu = document.querySelector('#site-nav button');
+    var links = document.querySelector('#site-nav .hidden-links');
+    if (menu && links) {
+      function syncMenu() { menu.setAttribute('aria-expanded', String(!links.classList.contains('hidden'))); }
+      new MutationObserver(syncMenu).observe(links,{attributes:true,attributeFilter:['class']});
+      syncMenu();
+      document.addEventListener('keydown',function(event) {
+        if (event.key === 'Escape' && !links.classList.contains('hidden')) { menu.click(); menu.focus(); }
+      });
+    }
     openUnlockDialog = createUnlockDialog();
     renderLanguage();
     var toggle = document.getElementById('language-toggle');
     if (toggle) {
       toggle.hidden = false;
       toggle.addEventListener('click', function () {
-        language = language === 'en' ? 'zh' : 'en';
+        var next = language === 'en' ? 'zh' : 'en';
+        if (appearance) { appearance.set('language', next); return; }
+        language = next;
         try { window.localStorage.setItem(LANGUAGE_KEY, language); } catch (error) { /* Switching works without storage. */ }
         renderLanguage();
       });
     }
+    if (appearance) window.addEventListener('zijie:appearance', function (event) {
+      if (event.detail !== 'language') return;
+      language = appearance.language();
+      renderLanguage();
+    });
     var linkKey = readPrivateLinkKey();
     if (restoreSession()) {
       if (linkKey) {
@@ -298,8 +349,9 @@
       return;
     }
 
-    if (linkKey) {
+    if (linkKey || window.location.hash.startsWith('#profile=')) {
       try {
+        if (!linkKey) throw new Error('link');
         var linkedProfile = await decryptProfile(linkKey, LINK_PAYLOAD_URL);
         try { window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(linkedProfile)); } catch (storageError) { /* Optional cache. */ }
         showFullProfile(linkedProfile);
@@ -307,6 +359,7 @@
         return;
       } catch (error) {
         clearPrivateLinkKey();
+        openUnlockDialog(true);
       }
     }
 
